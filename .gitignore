@@ -1,0 +1,14 @@
+node_modules
+
+.env
+.env.local
+.DS_Store
+.cache
+
+/dist/
+
+# Runtime server log
+/.run/
+
+# SQLite database
+/data/
