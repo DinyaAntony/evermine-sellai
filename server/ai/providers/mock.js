@@ -229,7 +229,17 @@ function confidenceScore() {
 }
 
 function findIndustry(description) {
-  const lower = description.toLowerCase();
+  // For URL-derived descriptions, strip structural prefixes to focus on the
+  // actual page content keywords. This gives better matching accuracy when
+  // the description was composed from scraped page data.
+  let cleaned = description;
+  if (cleaned.includes('Business:') || cleaned.includes('Site content:')) {
+    cleaned = cleaned
+      .replace(/^Business:\s*/i, '')
+      .replace(/\.\s*Site content:\s*/i, '. ')
+      .replace(/\.\s*$/i, '');
+  }
+  const lower = cleaned.toLowerCase();
   let bestMatch = null;
   let bestScore = 0;
 
