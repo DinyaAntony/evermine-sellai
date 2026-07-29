@@ -32,7 +32,9 @@ export default function AppPage() {
     return null;
   });
 
+  const [inputMode, setInputMode] = React.useState('describe'); // 'describe' | 'url'
   const [description, setDescription] = React.useState('');
+  const [url, setUrl] = React.useState('');
   const [loading, setLoading] = React.useState(false);
   const [report, setReport] = React.useState(null);
   const [error, setError] = React.useState('');
@@ -94,26 +96,54 @@ export default function AppPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!description.trim() || description.trim().length < 10) {
-      setError('Please describe your business in at least 10 characters.');
-      return;
+
+    // Validate based on mode
+    if (inputMode === 'describe') {
+      if (!description.trim() || description.trim().length < 10) {
+        setError('Please describe your business in at least 10 characters.');
+        return;
+      }
+    } else {
+      if (!url.trim()) {
+        setError('Please enter a URL to analyze.');
+        return;
+      }
+      // Basic URL format check on the client side too
+      try {
+        const parsed = new URL(url.trim());
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          setError('Please enter a valid URL starting with http:// or https://');
+          return;
+        }
+      } catch {
+        setError('Please enter a valid URL starting with http:// or https://');
+        return;
+      }
     }
 
     setError('');
     setLoading(true);
     setReport(null);
 
-    // Simulate 2-4 second delay for realism
+    // Simulate delay for realism
     const delay = 2000 + Math.random() * 2000;
 
     try {
-      const res = await fetch('/api/intelligence/generate', {
+      const endpoint = inputMode === 'url'
+        ? '/api/intelligence/generate-from-url'
+        : '/api/intelligence/generate';
+
+      const body = inputMode === 'url'
+        ? { url: url.trim() }
+        : { description: description.trim() };
+
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${auth.token}`,
         },
-        body: JSON.stringify({ description: description.trim() }),
+        body: JSON.stringify(body),
       });
 
       // Artificial delay so the user sees the thinking indicator
@@ -247,30 +277,108 @@ export default function AppPage() {
               Describe Your Business
             </h2>
 
-            <form onSubmit={handleSubmit}>
-              <textarea
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g., We are a sustainable coffee brand selling DTC organic beans..."
-                className="w-full rounded-[10px] px-[14px] py-4 text-[0.938rem] leading-relaxed transition-colors duration-200 outline-none resize-y"
+            {/* ── Mode toggle pills ── */}
+            <div className="flex gap-2 mb-4">
+              <button
+                type="button"
+                onClick={() => { setInputMode('describe'); setError(''); }}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
                 style={{
-                  minHeight: 160,
-                  background: 'rgba(15, 23, 42, 0.45)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(255, 255, 255, 0.10)',
-                  color: 'var(--text-primary)',
-                  fontFamily: 'Inter, sans-serif',
+                  background: inputMode === 'describe'
+                    ? 'rgba(0, 212, 170, 0.18)'
+                    : 'rgba(255, 255, 255, 0.05)',
+                  border: inputMode === 'describe'
+                    ? '1px solid rgba(0, 212, 170, 0.40)'
+                    : '1px solid rgba(255, 255, 255, 0.10)',
+                  color: inputMode === 'describe'
+                    ? 'var(--accent-primary)'
+                    : 'var(--text-muted)',
                 }}
-                onFocus={(e) => {
-                  e.target.style.borderColor = 'rgba(0, 212, 170, 0.45)';
-                  e.target.style.boxShadow = '0 0 0 3px rgba(0, 212, 170, 0.10)';
+              >
+                ✎ Describe
+              </button>
+              <button
+                type="button"
+                onClick={() => { setInputMode('url'); setError(''); }}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
+                style={{
+                  background: inputMode === 'url'
+                    ? 'rgba(0, 212, 170, 0.18)'
+                    : 'rgba(255, 255, 255, 0.05)',
+                  border: inputMode === 'url'
+                    ? '1px solid rgba(0, 212, 170, 0.40)'
+                    : '1px solid rgba(255, 255, 255, 0.10)',
+                  color: inputMode === 'url'
+                    ? 'var(--accent-primary)'
+                    : 'var(--text-muted)',
                 }}
-                onBlur={(e) => {
-                  e.target.style.borderColor = 'rgba(255, 255, 255, 0.10)';
-                  e.target.style.boxShadow = 'none';
-                }}
-              />
+              >
+                🔗 URL
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              {/* ── Describe mode: textarea ── */}
+              {inputMode === 'describe' && (
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g., We are a sustainable coffee brand selling DTC organic beans..."
+                  className="w-full rounded-[10px] px-[14px] py-4 text-[0.938rem] leading-relaxed transition-colors duration-200 outline-none resize-y"
+                  style={{
+                    minHeight: 160,
+                    background: 'rgba(15, 23, 42, 0.45)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    border: '1px solid rgba(255, 255, 255, 0.10)',
+                    color: 'var(--text-primary)',
+                    fontFamily: 'Inter, sans-serif',
+                  }}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = 'rgba(0, 212, 170, 0.45)';
+                    e.target.style.boxShadow = '0 0 0 3px rgba(0, 212, 170, 0.10)';
+                  }}
+                  onBlur={(e) => {
+                    e.target.style.borderColor = 'rgba(255, 255, 255, 0.10)';
+                    e.target.style.boxShadow = 'none';
+                  }}
+                />
+              )}
+
+              {/* ── URL mode: URL input ── */}
+              {inputMode === 'url' && (
+                <div>
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="Paste a website URL — your store, Amazon listing, LinkedIn page, etc."
+                    className="w-full rounded-[10px] px-[14px] py-4 text-[0.938rem] leading-relaxed transition-colors duration-200 outline-none"
+                    style={{
+                      background: 'rgba(15, 23, 42, 0.45)',
+                      backdropFilter: 'blur(12px)',
+                      WebkitBackdropFilter: 'blur(12px)',
+                      border: '1px solid rgba(255, 255, 255, 0.10)',
+                      color: 'var(--text-primary)',
+                      fontFamily: 'Inter, sans-serif',
+                    }}
+                    onFocus={(e) => {
+                      e.target.style.borderColor = 'rgba(0, 212, 170, 0.45)';
+                      e.target.style.boxShadow = '0 0 0 3px rgba(0, 212, 170, 0.10)';
+                    }}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = 'rgba(255, 255, 255, 0.10)';
+                      e.target.style.boxShadow = 'none';
+                    }}
+                  />
+                  <p
+                    className="text-xs mt-2 leading-relaxed"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    We&apos;ll analyze the page content to understand your business
+                  </p>
+                </div>
+              )}
 
               {error && (
                 <p className="text-sm mt-2" style={{ color: 'var(--semantic-error)' }}>
